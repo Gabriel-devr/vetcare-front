@@ -5,6 +5,10 @@ import type {
   Atendimento,
   Configuracao,
   Consulta,
+  Despesa,
+  Pagamento,
+  RegistrarPagamento,
+  SalvarDespesa,
   RegistrarAtendimento,
   RegistrarVacina,
   SalvarAnimal,
@@ -74,6 +78,8 @@ const animais: Animal[] = [
 const consultas: Consulta[] = []
 const atendimentos: Atendimento[] = []
 const vacinas: Vacina[] = []
+const pagamentos: Pagamento[] = []
+const despesas: Despesa[] = []
 
 function pagina<T>(itens: T[], url: URL) {
   const p = Number(url.searchParams.get('pagina') ?? 1)
@@ -627,6 +633,116 @@ export const handlers = [
     const tutor = tutores.find((t) => t.usuarioId === usuario?.id)
     if (!tutor) return problema(404, 'Não encontrado', 'Seu usuário ainda não está vinculado a um cadastro de tutor.')
     return HttpResponse.json(pagina(consultas.filter((c) => c.tutorId === tutor.id), new URL(request.url)))
+  }),
+
+  // ---------- Financeiro (REQ 14) ----------
+
+  http.get('*/api/pagamentos/pendentes', ({ request }) => {
+    const usuario = usuarioDoToken(request)
+    if (usuario?.perfil !== 'Admin' && usuario?.perfil !== 'Recepcionista') {
+      return problema(403, 'Acesso negado', 'Você não tem permissão para fazer isso.')
+    }
+    const itens = consultas
+      .filter((c) => c.status === 'Realizada' && !pagamentos.some((p) => p.consultaId === c.id && p.status === 'Confirmado'))
+      .map((c) => ({
+        consultaId: c.id,
+        dataHora: c.dataHora,
+        animalNome: c.animalNome,
+        tutorNome: c.tutorNome,
+        servicoNome: c.servicoNome,
+        valorSugerido: servicos.find((s) => s.id === c.servicoId)?.preco ?? 0,
+      }))
+    return HttpResponse.json(pagina(itens, new URL(request.url)))
+  }),
+
+  http.patch('*/api/pagamentos/:id/estornar', async ({ params, request }) => {
+    const negado = negarSeNaoAdmin(request)
+    if (negado) return negado
+    const pagamento = pagamentos.find((p) => p.id === params.id)
+    if (!pagamento) return naoEncontrado('Pagamento')
+    if (pagamento.status !== 'Confirmado') return problema(400, 'Regra de negócio violada', 'Este pagamento já foi estornado.')
+    pagamento.status = 'Estornado'
+    pagamento.motivoEstorno = ((await request.json()) as { motivo: string }).motivo
+    return HttpResponse.json(pagamento)
+  }),
+
+  http.get('*/api/pagamentos', ({ request }) => {
+    const usuario = usuarioDoToken(request)
+    if (usuario?.perfil !== 'Admin' && usuario?.perfil !== 'Recepcionista') {
+      return problema(403, 'Acesso negado', 'Você não tem permissão para fazer isso.')
+    }
+    const lista = [...pagamentos].sort((a, b) => b.dataPagamento.localeCompare(a.dataPagamento))
+    return HttpResponse.json(pagina(lista, new URL(request.url)))
+  }),
+
+  http.post('*/api/pagamentos', async ({ request }) => {
+    const usuario = usuarioDoToken(request)
+    if (usuario?.perfil !== 'Admin' && usuario?.perfil !== 'Recepcionista') {
+      return problema(403, 'Acesso negado', 'Você não tem permissão para fazer isso.')
+    }
+    const dto = (await request.json()) as RegistrarPagamento
+    const consulta = consultas.find((c) => c.id === dto.consultaId)
+    if (!consulta) return naoEncontrado('Consulta')
+    if (consulta.status === 'Cancelada') {
+      return problema(400, 'Regra de negócio violada', 'Consulta cancelada não pode receber pagamento.')
+    }
+    const valor = dto.valor ?? servicos.find((s) => s.id === consulta.servicoId)?.preco ?? 0
+    if (valor <= 0) return problema(400, 'Regra de negócio violada', 'O valor do pagamento deve ser maior que zero.')
+    if (pagamentos.some((p) => p.consultaId === consulta.id && p.status === 'Confirmado')) {
+      return problema(409, 'Conflito', 'Esta consulta já possui um pagamento confirmado.')
+    }
+    const novo: Pagamento = {
+      id: crypto.randomUUID(),
+      consultaId: consulta.id,
+      consultaDataHora: consulta.dataHora,
+      animalNome: consulta.animalNome,
+      tutorNome: consulta.tutorNome,
+      servicoNome: consulta.servicoNome,
+      valor,
+      forma: dto.forma,
+      dataPagamento: new Date().toISOString().slice(0, 19),
+      status: 'Confirmado',
+      motivoEstorno: null,
+      registradoPorUsuarioId: usuario.id,
+    }
+    pagamentos.push(novo)
+    return HttpResponse.json(novo, { status: 201 })
+  }),
+
+  http.get('*/api/despesas', ({ request }) => {
+    const negado = negarSeNaoAdmin(request)
+    if (negado) return negado
+    const url = new URL(request.url)
+    const categoria = url.searchParams.get('categoria')
+    const lista = despesas.filter((d) => !categoria || d.categoria === categoria).sort((a, b) => b.data.localeCompare(a.data))
+    return HttpResponse.json(pagina(lista, url))
+  }),
+
+  http.post('*/api/despesas', async ({ request }) => {
+    const negado = negarSeNaoAdmin(request)
+    if (negado) return negado
+    const dto = (await request.json()) as SalvarDespesa
+    const nova: Despesa = { id: crypto.randomUUID(), ...dto, registradoPorUsuarioId: usuarioDoToken(request)!.id }
+    despesas.push(nova)
+    return HttpResponse.json(nova, { status: 201 })
+  }),
+
+  http.put('*/api/despesas/:id', async ({ params, request }) => {
+    const negado = negarSeNaoAdmin(request)
+    if (negado) return negado
+    const despesa = despesas.find((d) => d.id === params.id)
+    if (!despesa) return naoEncontrado('Despesa')
+    Object.assign(despesa, (await request.json()) as SalvarDespesa)
+    return HttpResponse.json(despesa)
+  }),
+
+  http.delete('*/api/despesas/:id', ({ params, request }) => {
+    const negado = negarSeNaoAdmin(request)
+    if (negado) return negado
+    const i = despesas.findIndex((d) => d.id === params.id)
+    if (i < 0) return naoEncontrado('Despesa')
+    despesas.splice(i, 1)
+    return new HttpResponse(null, { status: 204 })
   }),
 
   http.patch('*/api/consultas/:id/cancelar', async ({ params, request }) => {

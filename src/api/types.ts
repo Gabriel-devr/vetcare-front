@@ -296,3 +296,64 @@ export interface Vacina {
   proximaDose: string | null
   situacao: SituacaoVacina
 }
+
+// ---------- Financeiro (REQ 14) ----------
+
+export type FormaPagamento = 'Dinheiro' | 'Pix' | 'CartaoCredito' | 'CartaoDebito'
+export type StatusPagamento = 'Confirmado' | 'Estornado'
+export type CategoriaDespesa =
+  | 'Medicamentos'
+  | 'Insumos'
+  | 'Equipamentos'
+  | 'Salarios'
+  | 'Aluguel'
+  | 'Servicos'
+  | 'Impostos'
+  | 'Outros'
+
+export interface Pagamento {
+  id: string
+  consultaId: string
+  consultaDataHora: string
+  animalNome: string
+  tutorNome: string
+  servicoNome: string
+  valor: number
+  forma: FormaPagamento
+  dataPagamento: string
+  status: StatusPagamento
+  motivoEstorno: string | null
+  registradoPorUsuarioId: string
+}
+
+export interface PendentePagamento {
+  consultaId: string
+  dataHora: string
+  animalNome: string
+  tutorNome: string
+  servicoNome: string
+  valorSugerido: number
+}
+
+export interface RegistrarPagamento {
+  consultaId: string
+  /** Vazio: o servidor usa o preço do serviço. */
+  valor: number | null
+  forma: FormaPagamento
+}
+
+export interface Despesa {
+  id: string
+  descricao: string
+  categoria: CategoriaDespesa
+  valor: number
+  data: string
+  registradoPorUsuarioId: string
+}
+
+export interface SalvarDespesa {
+  descricao: string
+  categoria: CategoriaDespesa
+  valor: number
+  data: string
+}

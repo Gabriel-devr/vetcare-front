@@ -10,21 +10,27 @@ import type {
   Consulta,
   CriarUsuario,
   CriarVeterinario,
+  Despesa,
   FiltroConsultas,
   HistoricoItem,
   HorarioDisponivel,
   LoginResposta,
   Mensagem,
+  Pagamento,
   PaginaResultado,
   ParametrosPagina,
+  PendentePagamento,
   RedefinirSenha,
   RegistrarAtendimento,
+  RegistrarPagamento,
   RegistrarVacina,
   SalvarAnimal,
   SalvarConfiguracao,
+  SalvarDespesa,
   SalvarServico,
   SalvarTutor,
   Servico,
+  StatusPagamento,
   Tutor,
   UrlAnexo,
   Usuario,
@@ -129,6 +135,25 @@ export const prontuario = {
     api<PaginaResultado<HistoricoItem>>(`/api/animais/${animalId}/prontuario`, { query: { ...p } }),
   carteira: (animalId: string) => api<Vacina[]>(`/api/animais/${animalId}/vacinas`),
   registrarVacina: (dados: RegistrarVacina) => api<Vacina>('/api/vacinas', { method: 'POST', body: dados }),
+}
+
+export const financeiro = {
+  pagamentos: (p: ParametrosPagina & { status?: StatusPagamento; de?: string; ate?: string } = {}) =>
+    api<PaginaResultado<Pagamento>>('/api/pagamentos', { query: { ...p } }),
+  pendentes: (p: ParametrosPagina = {}) =>
+    api<PaginaResultado<PendentePagamento>>('/api/pagamentos/pendentes', { query: { ...p } }),
+  registrarPagamento: (dados: RegistrarPagamento) =>
+    api<Pagamento>('/api/pagamentos', { method: 'POST', body: dados }),
+  // Pagamento não é editado nem apagado: a correção é o estorno (só Admin).
+  estornar: (id: string, motivo: string) =>
+    api<Pagamento>(`/api/pagamentos/${id}/estornar`, { method: 'PATCH', body: { motivo } }),
+
+  despesas: (p: ParametrosPagina & { categoria?: string } = {}) =>
+    api<PaginaResultado<Despesa>>('/api/despesas', { query: { ...p } }),
+  criarDespesa: (dados: SalvarDespesa) => api<Despesa>('/api/despesas', { method: 'POST', body: dados }),
+  atualizarDespesa: (id: string, dados: SalvarDespesa) =>
+    api<Despesa>(`/api/despesas/${id}`, { method: 'PUT', body: dados }),
+  excluirDespesa: (id: string) => api<void>(`/api/despesas/${id}`, { method: 'DELETE' }),
 }
 
 export const minhaArea = {
