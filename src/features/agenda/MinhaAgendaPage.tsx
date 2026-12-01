@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { consultas } from '../../api/endpoints'
 import { Campo } from '../../components/Campo'
 import { StatusBadge } from '../../components/StatusBadge'
@@ -19,7 +20,7 @@ export function MinhaAgendaPage() {
       <div className="pagina-topo">
         <div>
           <h1>Minha agenda</h1>
-          <p className="texto-suave">Somente consulta. Agendar e cancelar é feito pela recepção.</p>
+          <p className="texto-suave">Somente consulta de agenda: agendar e cancelar é feito pela recepção. O atendimento é registrado aqui.</p>
         </div>
       </div>
 
@@ -45,6 +46,7 @@ export function MinhaAgendaPage() {
                   <th>Tutor</th>
                   <th>Tipo</th>
                   <th>Status</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -56,6 +58,18 @@ export function MinhaAgendaPage() {
                     <td>{c.servicoNome}</td>
                     <td>
                       <StatusBadge status={c.status} />
+                    </td>
+                    <td className="acoes">
+                      {c.status === 'Agendada' && c.dataHora.slice(0, 10) <= hojeISO() && (
+                        <Link className="botao botao-pequeno" to={`/consultas/${c.id}/atendimento`}>
+                          Registrar atendimento
+                        </Link>
+                      )}
+                      {c.status === 'Realizada' && (
+                        <Link className="botao botao-secundario botao-pequeno" to={`/consultas/${c.id}/atendimento`}>
+                          Ver atendimento
+                        </Link>
+                      )}
                     </td>
                   </tr>
                 ))}

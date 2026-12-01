@@ -15,10 +15,16 @@ const menus: Record<Perfil, ItemMenu[]> = {
     { rotulo: 'Início', caminho: '/inicio' },
     { rotulo: 'Agenda', caminho: '/agenda' },
     { rotulo: 'Tutores e animais', caminho: '/tutores' },
+    { rotulo: 'Prontuário', caminho: '/prontuario' },
+    { rotulo: 'Carteira de vacinação', caminho: '/vacinacao' },
     { rotulo: 'Usuários', caminho: '/usuarios' },
     { rotulo: 'Serviços e configurações', caminho: '/servicos' },
   ],
-  Veterinario: [{ rotulo: 'Minha agenda', caminho: '/minha-agenda' }],
+  Veterinario: [
+    { rotulo: 'Minha agenda', caminho: '/minha-agenda' },
+    { rotulo: 'Prontuário', caminho: '/prontuario' },
+    { rotulo: 'Carteira de vacinação', caminho: '/vacinacao' },
+  ],
   Tutor: [
     { rotulo: 'Meus animais', caminho: '/meus-animais' },
     { rotulo: 'Minhas consultas', caminho: '/minhas-consultas' },

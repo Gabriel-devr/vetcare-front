@@ -80,7 +80,9 @@ export async function api<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
   const { method = 'GET', body, query, signal, publica = false } = opcoes
   const cabecalhos: Record<string, string> = { Accept: 'application/json' }
 
-  if (body !== undefined) cabecalhos['Content-Type'] = 'application/json'
+  const ehFormulario = body instanceof FormData
+  // Em multipart o navegador define o Content-Type (com o boundary).
+  if (body !== undefined && !ehFormulario) cabecalhos['Content-Type'] = 'application/json'
   if (!publica) {
     const token = lerToken()
     if (token) cabecalhos.Authorization = `Bearer ${token}`
@@ -91,7 +93,7 @@ export async function api<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
     resposta = await fetch(montarUrl(caminho, query), {
       method,
       headers: cabecalhos,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : ehFormulario ? body : JSON.stringify(body),
       signal,
     })
   } catch (erro) {

@@ -2,6 +2,8 @@ import { api } from './client'
 import type {
   AgendarConsulta,
   Animal,
+  Atendimento,
+  Anexo,
   AtualizarUsuario,
   AtualizarVeterinario,
   Configuracao,
@@ -9,19 +11,24 @@ import type {
   CriarUsuario,
   CriarVeterinario,
   FiltroConsultas,
+  HistoricoItem,
   HorarioDisponivel,
   LoginResposta,
   Mensagem,
   PaginaResultado,
   ParametrosPagina,
   RedefinirSenha,
+  RegistrarAtendimento,
+  RegistrarVacina,
   SalvarAnimal,
   SalvarConfiguracao,
   SalvarServico,
   SalvarTutor,
   Servico,
   Tutor,
+  UrlAnexo,
   Usuario,
+  Vacina,
   Veterinario,
 } from './types'
 
@@ -100,6 +107,28 @@ export const consultas = {
   agendar: (dados: AgendarConsulta) => api<Consulta>('/api/consultas', { method: 'POST', body: dados }),
   cancelar: (id: string, motivo: string) =>
     api<Consulta>(`/api/consultas/${id}/cancelar`, { method: 'PATCH', body: { motivo } }),
+}
+
+export const prontuario = {
+  registrarAtendimento: (dados: RegistrarAtendimento) =>
+    api<Atendimento>('/api/atendimentos', { method: 'POST', body: dados }),
+  atendimento: (id: string) => api<Atendimento>(`/api/atendimentos/${id}`),
+  atendimentoDaConsulta: (consultaId: string) =>
+    api<Atendimento>(`/api/atendimentos/por-consulta/${consultaId}`),
+  // Atendimento não tem edição: correção é um adendo.
+  adicionarAdendo: (id: string, texto: string) =>
+    api<Atendimento>(`/api/atendimentos/${id}/adendos`, { method: 'POST', body: { texto } }),
+  enviarAnexo: (id: string, arquivo: File) => {
+    const dados = new FormData()
+    dados.append('arquivo', arquivo)
+    return api<Anexo>(`/api/atendimentos/${id}/anexos`, { method: 'POST', body: dados })
+  },
+  urlDoAnexo: (id: string, anexoId: string) =>
+    api<UrlAnexo>(`/api/atendimentos/${id}/anexos/${anexoId}/url`),
+  historico: (animalId: string, p: ParametrosPagina = {}) =>
+    api<PaginaResultado<HistoricoItem>>(`/api/animais/${animalId}/prontuario`, { query: { ...p } }),
+  carteira: (animalId: string) => api<Vacina[]>(`/api/animais/${animalId}/vacinas`),
+  registrarVacina: (dados: RegistrarVacina) => api<Vacina>('/api/vacinas', { method: 'POST', body: dados }),
 }
 
 export const minhaArea = {

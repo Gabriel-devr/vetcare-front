@@ -197,3 +197,102 @@ export interface ProblemDetails {
   detail?: string
   errors?: Record<string, string[]>
 }
+
+// ---------- Prontuário (REQ 10–13) ----------
+
+export interface Prescricao {
+  medicamento: string
+  dose: string
+  frequencia: string
+  duracao: string
+}
+
+export interface PrescricaoItem extends Prescricao {
+  id: string
+}
+
+export interface RegistrarAtendimento {
+  consultaId: string
+  queixa: string
+  diagnostico: string
+  procedimentos: string | null
+  observacoes: string | null
+  peso: number | null
+  temperatura: number | null
+  prescricoes: Prescricao[]
+}
+
+export interface Adendo {
+  id: string
+  texto: string
+  usuarioId: string
+  autorNome: string
+  criadoEm: string
+}
+
+export interface Anexo {
+  id: string
+  atendimentoId: string
+  nomeArquivo: string
+  tipoConteudo: string
+  tamanhoBytes: number
+  criadoEm: string
+}
+
+export interface UrlAnexo {
+  url: string
+  expiraEm: string
+}
+
+export interface Atendimento {
+  id: string
+  consultaId: string
+  dataAtendimento: string
+  animalId: string
+  animalNome: string
+  veterinarioId: string
+  veterinarioNome: string
+  queixa: string
+  diagnostico: string
+  procedimentos: string | null
+  observacoes: string | null
+  peso: number | null
+  temperatura: number | null
+  prescricoes: PrescricaoItem[]
+  adendos: Adendo[]
+  anexos: Anexo[]
+}
+
+export interface HistoricoItem {
+  atendimentoId: string
+  consultaId: string
+  dataAtendimento: string
+  veterinarioNome: string
+  queixa: string
+  diagnostico: string
+  quantidadePrescricoes: number
+  quantidadeAdendos: number
+}
+
+export type SituacaoVacina = 'SemProximaDose' | 'EmDia' | 'Atrasada'
+
+export interface RegistrarVacina {
+  animalId: string
+  tipo: string
+  lote: string | null
+  dataAplicacao: string
+  proximaDose: string | null
+}
+
+export interface Vacina {
+  id: string
+  animalId: string
+  animalNome: string
+  veterinarioId: string
+  veterinarioNome: string
+  tipo: string
+  lote: string | null
+  dataAplicacao: string
+  proximaDose: string | null
+  situacao: SituacaoVacina
+}

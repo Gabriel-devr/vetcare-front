@@ -10,6 +10,11 @@ import { LoginPage } from './features/auth/LoginPage'
 import { RecuperarSenhaPage } from './features/auth/RecuperarSenhaPage'
 import { RedefinirSenhaPage } from './features/auth/RedefinirSenhaPage'
 import { ServicosPage } from './features/catalogo/ServicosPage'
+import { AtendimentoPage } from './features/prontuario/AtendimentoPage'
+import { BuscaAnimalPage } from './features/prontuario/BuscaAnimalPage'
+import { CarteiraVacinacaoPage } from './features/prontuario/CarteiraVacinacaoPage'
+import { HistoricoAnimalPage } from './features/prontuario/HistoricoAnimalPage'
+import { RegistrarAtendimentoPage } from './features/prontuario/RegistrarAtendimentoPage'
 import { MeusAnimaisPage } from './features/tutor/MeusAnimaisPage'
 import { MinhasConsultasPage } from './features/tutor/MinhasConsultasPage'
 import { AnimalPage } from './features/tutores/AnimalPage'
@@ -50,11 +55,46 @@ export default function App() {
 
           <Route element={<RotaProtegida perfis={['Veterinario']} />}>
             <Route path="/minha-agenda" element={<MinhaAgendaPage />} />
+            <Route path="/consultas/:consultaId/atendimento" element={<RegistrarAtendimentoPage />} />
+          </Route>
+
+          {/* Dados clínicos: a Recepcionista não acessa. O Tutor só vê os próprios animais. */}
+          <Route element={<RotaProtegida perfis={['Admin', 'Veterinario']} />}>
+            <Route
+              path="/prontuario"
+              element={
+                <BuscaAnimalPage
+                  titulo="Prontuário"
+                  descricao="Escolha o animal para ver o histórico clínico."
+                  base="/prontuario"
+                  acao="Abrir prontuário"
+                />
+              }
+            />
+            <Route path="/prontuario/:animalId" element={<HistoricoAnimalPage />} />
+            <Route
+              path="/vacinacao"
+              element={
+                <BuscaAnimalPage
+                  titulo="Carteira de vacinação"
+                  descricao="Escolha o animal para consultar ou registrar vacinas."
+                  base="/vacinacao"
+                  acao="Abrir carteira"
+                />
+              }
+            />
+            <Route path="/vacinacao/:animalId" element={<CarteiraVacinacaoPage />} />
+          </Route>
+
+          <Route element={<RotaProtegida perfis={['Admin', 'Veterinario', 'Tutor']} />}>
+            <Route path="/atendimentos/:id" element={<AtendimentoPage />} />
           </Route>
 
           <Route element={<RotaProtegida perfis={['Tutor']} />}>
             <Route path="/meus-animais" element={<MeusAnimaisPage />} />
             <Route path="/minhas-consultas" element={<MinhasConsultasPage />} />
+            <Route path="/meus-animais/:animalId/prontuario" element={<HistoricoAnimalPage />} />
+            <Route path="/meus-animais/:animalId/vacinas" element={<CarteiraVacinacaoPage />} />
           </Route>
         </Route>
       </Route>

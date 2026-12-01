@@ -549,3 +549,81 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Prontuário (Sprint 3) ---------- */
+.abas {
+  display: flex;
+  gap: var(--espaco-2);
+  margin-bottom: var(--espaco-4);
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+.aba {
+  padding: var(--espaco-2) var(--espaco-4);
+  color: var(--cor-texto-suave);
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+  font-weight: 600;
+}
+
+.aba-ativa {
+  color: var(--cor-primaria);
+  border-bottom-color: var(--cor-primaria);
+}
+
+.duas-colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: var(--espaco-4);
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .duas-colunas {
+    grid-template-columns: 1fr;
+  }
+}
+
+.detalhes {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: var(--espaco-2) var(--espaco-4);
+  margin: 0;
+}
+
+.detalhes dt {
+  font-weight: 700;
+  color: var(--cor-texto-suave);
+}
+
+.detalhes dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.grupo-prescricao {
+  border: 1px solid var(--cor-borda);
+  border-radius: 8px;
+  padding: var(--espaco-4);
+  margin: 0 0 var(--espaco-3);
+  display: grid;
+  gap: var(--espaco-3);
+}
+
+.lista-adendos {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--espaco-4);
+  display: grid;
+  gap: var(--espaco-3);
+}
+
+.lista-adendos p {
+  margin: var(--espaco-1) 0 0;
+  white-space: pre-wrap;
+}
+
+.titulo-secao {
+  padding: var(--espaco-4) var(--espaco-4) 0;
+  margin: 0;
+}

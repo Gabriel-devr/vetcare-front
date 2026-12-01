@@ -1,8 +1,12 @@
 import { http, HttpResponse } from 'msw'
 import type {
+  Anexo,
   Animal,
+  Atendimento,
   Configuracao,
   Consulta,
+  RegistrarAtendimento,
+  RegistrarVacina,
   SalvarAnimal,
   SalvarTutor,
   SalvarConfiguracao,
@@ -10,6 +14,7 @@ import type {
   Servico,
   Tutor,
   Usuario,
+  Vacina,
   Veterinario,
 } from '../api/types'
 
@@ -67,6 +72,8 @@ const animais: Animal[] = [
 ]
 
 const consultas: Consulta[] = []
+const atendimentos: Atendimento[] = []
+const vacinas: Vacina[] = []
 
 function pagina<T>(itens: T[], url: URL) {
   const p = Number(url.searchParams.get('pagina') ?? 1)
@@ -101,6 +108,33 @@ function negarSeNaoAdmin(request: Request) {
   return usuarioDoToken(request)?.perfil === 'Admin'
     ? null
     : problema(403, 'Acesso negado', 'Você não tem permissão para fazer isso.')
+}
+
+/** Dado clínico: Recepcionista não acessa; Tutor só os próprios animais (mesma regra do backend). */
+function negarAcessoClinico(request: Request, animalId: string) {
+  const usuario = usuarioDoToken(request)
+  if (!usuario || usuario.perfil === 'Recepcionista') {
+    return problema(403, 'Acesso negado', 'Você não tem permissão para fazer isso.')
+  }
+  if (usuario.perfil === 'Tutor') {
+    const tutor = tutores.find((t) => t.usuarioId === usuario.id)
+    if (animais.find((a) => a.id === animalId)?.tutorId !== tutor?.id) {
+      return problema(403, 'Acesso negado', 'Você só pode ver os dados dos seus próprios animais.')
+    }
+  }
+  return null
+}
+
+function veterinarioDoToken(request: Request) {
+  const usuario = usuarioDoToken(request)
+  return usuario?.perfil === 'Veterinario' ? veterinarios.find((v) => v.usuarioId === usuario.id) : undefined
+}
+
+function situacaoVacina(v: Vacina): Vacina['situacao'] {
+  if (!v.proximaDose) return 'SemProximaDose'
+  const substituida = vacinas.some((o) => o.id !== v.id && o.animalId === v.animalId && o.tipo === v.tipo && o.dataAplicacao > v.dataAplicacao)
+  if (substituida) return 'EmDia'
+  return v.proximaDose < new Date().toISOString().slice(0, 10) ? 'Atrasada' : 'EmDia'
 }
 
 function nomeServicoEmUso(nome: string, ignorarId?: string) {
@@ -410,6 +444,166 @@ export const handlers = [
     return HttpResponse.json(pagina(animais.filter((a) => a.tutorId === tutor.id), new URL(request.url)))
   }),
 
+  // ---------- Prontuário (REQ 10–13) ----------
+
+  http.post('*/api/atendimentos', async ({ request }) => {
+    const vet = veterinarioDoToken(request)
+    if (!vet) return problema(403, 'Acesso negado', 'Você não tem permissão para fazer isso.')
+    const dto = (await request.json()) as RegistrarAtendimento
+    const consulta = consultas.find((c) => c.id === dto.consultaId)
+    if (!consulta) return naoEncontrado('Consulta')
+    if (consulta.veterinarioId !== vet.id) {
+      return problema(403, 'Acesso negado', 'Só o veterinário da consulta pode registrar o atendimento.')
+    }
+    if (consulta.status === 'Cancelada') {
+      return problema(400, 'Regra de negócio violada', 'Consulta cancelada não pode ter atendimento registrado.')
+    }
+    if (atendimentos.some((a) => a.consultaId === consulta.id)) {
+      return problema(409, 'Conflito', 'Esta consulta já possui atendimento registrado. Para corrigir, adicione um adendo.')
+    }
+
+    const novo: Atendimento = {
+      id: crypto.randomUUID(),
+      consultaId: consulta.id,
+      dataAtendimento: new Date().toISOString().slice(0, 19),
+      animalId: consulta.animalId,
+      animalNome: consulta.animalNome,
+      veterinarioId: vet.id,
+      veterinarioNome: vet.nome,
+      queixa: dto.queixa,
+      diagnostico: dto.diagnostico,
+      procedimentos: dto.procedimentos,
+      observacoes: dto.observacoes,
+      peso: dto.peso,
+      temperatura: dto.temperatura,
+      prescricoes: dto.prescricoes.map((p) => ({ id: crypto.randomUUID(), ...p })),
+      adendos: [],
+      anexos: [],
+    }
+    atendimentos.push(novo)
+    consulta.status = 'Realizada'
+    return HttpResponse.json(novo, { status: 201 })
+  }),
+
+  http.get('*/api/atendimentos/por-consulta/:consultaId', ({ params, request }) => {
+    const atendimento = atendimentos.find((a) => a.consultaId === params.consultaId)
+    if (!atendimento) return problema(404, 'Não encontrado', 'Esta consulta ainda não possui atendimento registrado.')
+    return negarAcessoClinico(request, atendimento.animalId) ?? HttpResponse.json(atendimento)
+  }),
+
+  http.get('*/api/atendimentos/:id', ({ params, request }) => {
+    const atendimento = atendimentos.find((a) => a.id === params.id)
+    if (!atendimento) return naoEncontrado('Atendimento')
+    return negarAcessoClinico(request, atendimento.animalId) ?? HttpResponse.json(atendimento)
+  }),
+
+  http.post('*/api/atendimentos/:id/adendos', async ({ params, request }) => {
+    const vet = veterinarioDoToken(request)
+    const atendimento = atendimentos.find((a) => a.id === params.id)
+    if (!vet) return problema(403, 'Acesso negado', 'Você não tem permissão para fazer isso.')
+    if (!atendimento) return naoEncontrado('Atendimento')
+    if (atendimento.veterinarioId !== vet.id) {
+      return problema(403, 'Acesso negado', 'Só o veterinário do atendimento pode adicionar adendos.')
+    }
+    const { texto } = (await request.json()) as { texto: string }
+    atendimento.adendos.push({
+      id: crypto.randomUUID(),
+      texto,
+      usuarioId: vet.usuarioId,
+      autorNome: vet.nome,
+      criadoEm: new Date().toISOString().slice(0, 19),
+    })
+    return HttpResponse.json(atendimento)
+  }),
+
+  http.post('*/api/atendimentos/:id/anexos', async ({ params, request }) => {
+    const vet = veterinarioDoToken(request)
+    const atendimento = atendimentos.find((a) => a.id === params.id)
+    if (!vet) return problema(403, 'Acesso negado', 'Você não tem permissão para fazer isso.')
+    if (!atendimento) return naoEncontrado('Atendimento')
+    const formulario = await request.formData()
+    const arquivo = formulario.get('arquivo')
+    if (!(arquivo instanceof File)) return problema(400, 'Regra de negócio violada', "Envie um arquivo no campo 'arquivo'.")
+    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(arquivo.type)) {
+      return problema(400, 'Regra de negócio violada', 'Tipo de arquivo não permitido. Envie PDF, JPEG ou PNG.')
+    }
+    const anexo: Anexo = {
+      id: crypto.randomUUID(),
+      atendimentoId: atendimento.id,
+      nomeArquivo: arquivo.name,
+      tipoConteudo: arquivo.type,
+      tamanhoBytes: arquivo.size,
+      criadoEm: new Date().toISOString().slice(0, 19),
+    }
+    atendimento.anexos.push(anexo)
+    return HttpResponse.json(anexo, { status: 201 })
+  }),
+
+  http.get('*/api/atendimentos/:id/anexos/:anexoId/url', ({ params, request }) => {
+    const atendimento = atendimentos.find((a) => a.id === params.id)
+    if (!atendimento) return naoEncontrado('Atendimento')
+    const negado = negarAcessoClinico(request, atendimento.animalId)
+    if (negado) return negado
+    return HttpResponse.json({ url: `https://storage.mock/${String(params.anexoId)}?token=mock`, expiraEm: new Date(Date.now() + 300_000).toISOString() })
+  }),
+
+  http.get('*/api/animais/:id/prontuario', ({ params, request }) => {
+    const negado = negarAcessoClinico(request, String(params.id))
+    if (negado) return negado
+    const itens = atendimentos
+      .filter((a) => a.animalId === params.id)
+      .sort((a, b) => b.dataAtendimento.localeCompare(a.dataAtendimento))
+      .map((a) => ({
+        atendimentoId: a.id,
+        consultaId: a.consultaId,
+        dataAtendimento: a.dataAtendimento,
+        veterinarioNome: a.veterinarioNome,
+        queixa: a.queixa,
+        diagnostico: a.diagnostico,
+        quantidadePrescricoes: a.prescricoes.length,
+        quantidadeAdendos: a.adendos.length,
+      }))
+    return HttpResponse.json(pagina(itens, new URL(request.url)))
+  }),
+
+  http.get('*/api/animais/:id/vacinas', ({ params, request }) => {
+    const negado = negarAcessoClinico(request, String(params.id))
+    if (negado) return negado
+    const lista = vacinas
+      .filter((v) => v.animalId === params.id)
+      .sort((a, b) => b.dataAplicacao.localeCompare(a.dataAplicacao))
+      .map((v) => ({ ...v, situacao: situacaoVacina(v) }))
+    return HttpResponse.json(lista)
+  }),
+
+  http.post('*/api/vacinas', async ({ request }) => {
+    const vet = veterinarioDoToken(request)
+    if (!vet) return problema(403, 'Acesso negado', 'Você não tem permissão para fazer isso.')
+    const dto = (await request.json()) as RegistrarVacina
+    const animal = animais.find((a) => a.id === dto.animalId)
+    if (!animal) return problema(400, 'Regra de negócio violada', 'Animal informado não existe.')
+    if (dto.dataAplicacao > new Date().toISOString().slice(0, 10)) {
+      return problema(400, 'Regra de negócio violada', 'A data de aplicação não pode estar no futuro.')
+    }
+    if (dto.proximaDose && dto.proximaDose <= dto.dataAplicacao) {
+      return problema(400, 'Regra de negócio violada', 'A próxima dose deve ser posterior à data de aplicação.')
+    }
+    const nova: Vacina = {
+      id: crypto.randomUUID(),
+      animalId: animal.id,
+      animalNome: animal.nome,
+      veterinarioId: vet.id,
+      veterinarioNome: vet.nome,
+      tipo: dto.tipo,
+      lote: dto.lote,
+      dataAplicacao: dto.dataAplicacao,
+      proximaDose: dto.proximaDose,
+      situacao: 'EmDia',
+    }
+    vacinas.push(nova)
+    return HttpResponse.json({ ...nova, situacao: situacaoVacina(nova) }, { status: 201 })
+  }),
+
   http.get('*/api/consultas/horarios-disponiveis', ({ request }) => {
     const url = new URL(request.url)
     const vet = url.searchParams.get('veterinarioId')
@@ -444,6 +638,11 @@ export const handlers = [
     consulta.status = 'Cancelada'
     consulta.motivoCancelamento = ((await request.json()) as { motivo: string }).motivo
     return HttpResponse.json(consulta)
+  }),
+
+  http.get('*/api/consultas/:id', ({ params }) => {
+    const consulta = consultas.find((c) => c.id === params.id)
+    return consulta ? HttpResponse.json(consulta) : naoEncontrado('Consulta')
   }),
 
   http.get('*/api/consultas', ({ request }) => {
