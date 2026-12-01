@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { ApiError } from '../../api/client'
 import { useAuth } from '../../auth/useAuth'
 import { paginaInicial } from '../../auth/perfis'
+import { LogoVetCare } from './LogoVetCare'
 
 const esquema = z.object({
   email: z.string().min(1, 'Informe o e-mail.').email('Informe um e-mail válido.'),
@@ -17,6 +18,7 @@ type Dados = z.infer<typeof esquema>
 export function LoginPage() {
   const { usuario, entrar } = useAuth()
   const navegar = useNavigate()
+  const aviso = (useLocation().state as { aviso?: string } | null)?.aviso
   const [erro, setErro] = useState<string | null>(null)
   const {
     register,
@@ -39,16 +41,14 @@ export function LoginPage() {
   return (
     <main className="login">
       <form className="login-cartao" onSubmit={handleSubmit(enviar)} noValidate>
-        <div className="login-logo" aria-hidden="true">
-          <svg viewBox="0 0 64 64" width="32" height="32" fill="#fff">
-            <ellipse cx="32" cy="40" rx="11" ry="9" />
-            <ellipse cx="17" cy="29" rx="5" ry="6.5" />
-            <ellipse cx="27" cy="20" rx="5" ry="6.5" />
-            <ellipse cx="37" cy="20" rx="5" ry="6.5" />
-            <ellipse cx="47" cy="29" rx="5" ry="6.5" />
-          </svg>
-        </div>
+        <LogoVetCare />
         <h1>Entrar no VetCare</h1>
+
+        {aviso && !erro && (
+          <div className="alerta alerta-sucesso" role="status">
+            {aviso}
+          </div>
+        )}
 
         <div className="campo">
           <label htmlFor="email">E-mail</label>
@@ -77,6 +77,10 @@ export function LoginPage() {
         <button type="submit" className="botao botao-primario botao-bloco" disabled={isSubmitting}>
           {isSubmitting ? 'Entrando…' : 'Entrar'}
         </button>
+
+        <Link className="login-link" to="/recuperar-senha">
+          Esqueci minha senha
+        </Link>
       </form>
     </main>
   )

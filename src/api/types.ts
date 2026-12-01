@@ -107,6 +107,28 @@ export interface Servico {
   ativo: boolean
 }
 
+export interface CriarVeterinario {
+  nome: string
+  email: string
+  senha: string
+  crmv: string
+  especialidade?: string | null
+}
+
+export interface AtualizarVeterinario {
+  nome: string
+  email: string
+  crmv: string
+  especialidade?: string | null
+}
+
+export interface SalvarServico {
+  nome: string
+  preco: number
+  duracaoMinutos: number
+  ativo: boolean
+}
+
 export interface Configuracao {
   nomeClinica: string
   telefone: string | null
@@ -114,6 +136,19 @@ export interface Configuracao {
   horarioFechamento: string
   diasAntecedenciaLembreteVacina: number
   emailEnvio: string | null
+}
+
+/** Horários no formato "HH:mm:ss". */
+export type SalvarConfiguracao = Configuracao
+
+export interface RedefinirSenha {
+  email: string
+  token: string
+  novaSenha: string
+}
+
+export interface Mensagem {
+  mensagem: string
 }
 
 export type StatusConsulta = 'Agendada' | 'Cancelada' | 'Realizada'

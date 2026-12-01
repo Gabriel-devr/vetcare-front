@@ -16,7 +16,7 @@ export function UsuariosPage() {
     queryFn: () => usuarios.listar({ pagina, tamanhoPagina: 10 }),
   })
   const vets = useQuery({ queryKey: ['veterinarios', 'todos'], queryFn: () => catalogo.veterinarios(false) })
-  const crmv = new Map(vets.data?.map((v) => [v.usuarioId, v.crmv]))
+  const vetPorUsuario = new Map(vets.data?.map((v) => [v.usuarioId, v]))
 
   return (
     <>
@@ -53,7 +53,7 @@ export function UsuariosPage() {
                           <small>{u.email}</small>
                         </td>
                         <td>{rotuloPerfil(u.perfil)}</td>
-                        <td>{crmv.get(u.id) ?? '—'}</td>
+                        <td>{vetPorUsuario.get(u.id)?.crmv ?? '—'}</td>
                         <td>
                           <span className={u.ativo ? 'selo selo-sucesso' : 'selo selo-neutro'}>
                             {u.ativo ? 'Ativo' : 'Inativo'}
@@ -85,7 +85,12 @@ export function UsuariosPage() {
           )}
         </section>
 
-        <UsuarioForm key={editando?.id ?? 'novo'} usuario={editando} aoConcluir={() => setEditando(null)} />
+        <UsuarioForm
+          key={editando?.id ?? 'novo'}
+          usuario={editando}
+          veterinario={editando ? (vetPorUsuario.get(editando.id) ?? null) : null}
+          aoConcluir={() => setEditando(null)}
+        />
       </div>
     </>
   )

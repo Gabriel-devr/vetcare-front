@@ -3,15 +3,21 @@ import type {
   AgendarConsulta,
   Animal,
   AtualizarUsuario,
+  AtualizarVeterinario,
   Configuracao,
   Consulta,
   CriarUsuario,
+  CriarVeterinario,
   FiltroConsultas,
   HorarioDisponivel,
   LoginResposta,
+  Mensagem,
   PaginaResultado,
   ParametrosPagina,
+  RedefinirSenha,
   SalvarAnimal,
+  SalvarConfiguracao,
+  SalvarServico,
   SalvarTutor,
   Servico,
   Tutor,
@@ -23,6 +29,10 @@ export const auth = {
   login: (email: string, senha: string) =>
     api<LoginResposta>('/api/auth/login', { method: 'POST', body: { email, senha }, publica: true }),
   me: () => api<Usuario>('/api/auth/me'),
+  recuperarSenha: (email: string) =>
+    api<Mensagem>('/api/auth/recuperar-senha', { method: 'POST', body: { email }, publica: true }),
+  redefinirSenha: (dados: RedefinirSenha) =>
+    api<void>('/api/auth/redefinir-senha', { method: 'POST', body: dados, publica: true }),
 }
 
 export const usuarios = {
@@ -63,6 +73,20 @@ export const catalogo = {
     api<Veterinario[]>('/api/veterinarios', { query: { somenteAtivos } }),
   servicos: (somenteAtivos = true) => api<Servico[]>('/api/servicos', { query: { somenteAtivos } }),
   configuracao: () => api<Configuracao>('/api/configuracao'),
+
+  criarVeterinario: (dados: CriarVeterinario) =>
+    api<Veterinario>('/api/veterinarios', { method: 'POST', body: dados }),
+  atualizarVeterinario: (id: string, dados: AtualizarVeterinario) =>
+    api<Veterinario>(`/api/veterinarios/${id}`, { method: 'PUT', body: dados }),
+
+  criarServico: (dados: SalvarServico) => api<Servico>('/api/servicos', { method: 'POST', body: dados }),
+  atualizarServico: (id: string, dados: SalvarServico) =>
+    api<Servico>(`/api/servicos/${id}`, { method: 'PUT', body: dados }),
+  definirServicoAtivo: (id: string, ativo: boolean) =>
+    api<Servico>(`/api/servicos/${id}/ativo`, { method: 'PATCH', body: { ativo } }),
+
+  salvarConfiguracao: (dados: SalvarConfiguracao) =>
+    api<Configuracao>('/api/configuracao', { method: 'PUT', body: dados }),
 }
 
 export const consultas = {

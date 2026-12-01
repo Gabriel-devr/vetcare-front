@@ -110,6 +110,18 @@
   text-align: center;
 }
 
+.login-link {
+  align-self: center;
+  color: var(--cor-primaria);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.login-cartao p {
+  margin: 0;
+  text-align: center;
+}
+
 .login-logo {
   width: 56px;
   height: 56px;

@@ -7,6 +7,8 @@ import { AgendaPage } from './features/agenda/AgendaPage'
 import { InicioPage } from './features/agenda/InicioPage'
 import { MinhaAgendaPage } from './features/agenda/MinhaAgendaPage'
 import { LoginPage } from './features/auth/LoginPage'
+import { RecuperarSenhaPage } from './features/auth/RecuperarSenhaPage'
+import { RedefinirSenhaPage } from './features/auth/RedefinirSenhaPage'
 import { ServicosPage } from './features/catalogo/ServicosPage'
 import { MeusAnimaisPage } from './features/tutor/MeusAnimaisPage'
 import { MinhasConsultasPage } from './features/tutor/MinhasConsultasPage'
@@ -26,6 +28,8 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Raiz />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/recuperar-senha" element={<RecuperarSenhaPage />} />
+      <Route path="/redefinir-senha" element={<RedefinirSenhaPage />} />
 
       <Route element={<RotaProtegida />}>
         <Route element={<AppShell />}>

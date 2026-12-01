@@ -5,6 +5,8 @@ import type {
   Consulta,
   SalvarAnimal,
   SalvarTutor,
+  SalvarConfiguracao,
+  SalvarServico,
   Servico,
   Tutor,
   Usuario,
@@ -12,6 +14,9 @@ import type {
 } from '../api/types'
 
 export const SENHA_MOCK = 'Demo1234'
+
+/** Token aceito pela API simulada em /api/auth/redefinir-senha. */
+export const TOKEN_REDEFINICAO_MOCK = 'token-valido-mock'
 
 const ids = {
   admin: '00000000-0000-4000-8000-000000000001',
@@ -41,7 +46,7 @@ const servicos: Servico[] = [
   { id: 's4', nome: 'Consulta especializada', preco: 250, duracaoMinutos: 60, ativo: true },
 ]
 
-const configuracao: Configuracao = {
+let configuracao: Configuracao = {
   nomeClinica: 'Clínica Veterinária VetCare',
   telefone: '(71) 3333-0000',
   horarioAbertura: '08:00:00',
@@ -92,6 +97,16 @@ function usuarioDoToken(request: Request): Usuario | null {
   return usuariosMock.find((u) => u.id === id) ?? null
 }
 
+function negarSeNaoAdmin(request: Request) {
+  return usuarioDoToken(request)?.perfil === 'Admin'
+    ? null
+    : problema(403, 'Acesso negado', 'Você não tem permissão para fazer isso.')
+}
+
+function nomeServicoEmUso(nome: string, ignorarId?: string) {
+  return servicos.some((s) => s.nome.toLowerCase() === nome.trim().toLowerCase() && s.id !== ignorarId)
+}
+
 export const handlers = [
   http.post('*/api/auth/login', async ({ request }) => {
     const { email, senha } = (await request.json()) as { email: string; senha: string }
@@ -110,6 +125,20 @@ export const handlers = [
     return usuario ? HttpResponse.json(usuario) : problema(401, 'Não autorizado', 'Sessão inválida.')
   }),
 
+  http.post('*/api/auth/recuperar-senha', () =>
+    HttpResponse.json({
+      mensagem: 'Se o e-mail estiver cadastrado, você vai receber as instruções para criar uma nova senha.',
+    }),
+  ),
+
+  http.post('*/api/auth/redefinir-senha', async ({ request }) => {
+    const dto = (await request.json()) as { email: string; token: string; novaSenha: string }
+    if (dto.token !== TOKEN_REDEFINICAO_MOCK || !usuariosMock.some((u) => u.email === dto.email)) {
+      return problema(400, 'Regra de negócio violada', 'Link de redefinição inválido ou expirado. Solicite um novo.')
+    }
+    return new HttpResponse(null, { status: 204 })
+  }),
+
   http.get('*/api/usuarios', ({ request }) => {
     if (usuarioDoToken(request)?.perfil !== 'Admin') return problema(403, 'Acesso negado', 'Você não tem permissão.')
     return HttpResponse.json(pagina(usuariosMock, new URL(request.url)))
@@ -117,6 +146,9 @@ export const handlers = [
 
   http.post('*/api/usuarios', async ({ request }) => {
     const dto = (await request.json()) as { nome: string; email: string; perfil: Usuario['perfil'] }
+    if (dto.perfil === 'Veterinario') {
+      return problema(400, 'Regra de negócio violada', 'Para cadastrar um veterinário use o cadastro de veterinários, que exige o CRMV.')
+    }
     if (usuariosMock.some((u) => u.email === dto.email.toLowerCase())) {
       return problema(409, 'Conflito', `Já existe um usuário com o e-mail '${dto.email}'.`)
     }
@@ -129,6 +161,9 @@ export const handlers = [
     const usuario = usuariosMock.find((u) => u.id === params.id)
     if (!usuario) return naoEncontrado('Usuário')
     const dto = (await request.json()) as { nome: string; email: string; perfil: Usuario['perfil'] }
+    if ((usuario.perfil === 'Veterinario') !== (dto.perfil === 'Veterinario')) {
+      return problema(400, 'Regra de negócio violada', 'O perfil Veterinário não pode ser trocado por outro, nem o contrário.')
+    }
     Object.assign(usuario, { nome: dto.nome, email: dto.email.toLowerCase(), perfil: dto.perfil })
     return HttpResponse.json(usuario)
   }),
@@ -140,9 +175,102 @@ export const handlers = [
     return HttpResponse.json(usuario)
   }),
 
-  http.get('*/api/veterinarios', () => HttpResponse.json(veterinarios)),
-  http.get('*/api/servicos', () => HttpResponse.json(servicos)),
+  http.get('*/api/veterinarios', ({ request }) => {
+    const somenteAtivos = new URL(request.url).searchParams.get('somenteAtivos') !== 'false'
+    const comSituacao = veterinarios.map((v) => ({
+      ...v,
+      ativo: usuariosMock.find((u) => u.id === v.usuarioId)?.ativo ?? v.ativo,
+    }))
+    return HttpResponse.json(somenteAtivos ? comSituacao.filter((v) => v.ativo) : comSituacao)
+  }),
+
+  http.post('*/api/veterinarios', async ({ request }) => {
+    const negado = negarSeNaoAdmin(request)
+    if (negado) return negado
+    const dto = (await request.json()) as { nome: string; email: string; crmv: string; especialidade?: string | null }
+    const crmv = dto.crmv.trim().replace(/\s+/g, ' ').toUpperCase()
+    if (veterinarios.some((v) => v.crmv === crmv)) return problema(409, 'Conflito', 'Já existe um veterinário com este CRMV.')
+    if (usuariosMock.some((u) => u.email === dto.email.toLowerCase())) {
+      return problema(409, 'Conflito', `O e-mail '${dto.email}' já está em uso.`)
+    }
+    const usuario: Usuario = { id: crypto.randomUUID(), nome: dto.nome, email: dto.email.toLowerCase(), perfil: 'Veterinario', ativo: true }
+    usuariosMock.push(usuario)
+    const vet: Veterinario = {
+      id: crypto.randomUUID(),
+      usuarioId: usuario.id,
+      nome: usuario.nome,
+      email: usuario.email,
+      crmv,
+      especialidade: dto.especialidade ?? null,
+      ativo: true,
+    }
+    veterinarios.push(vet)
+    return HttpResponse.json(vet, { status: 201 })
+  }),
+
+  http.put('*/api/veterinarios/:id', async ({ params, request }) => {
+    const negado = negarSeNaoAdmin(request)
+    if (negado) return negado
+    const vet = veterinarios.find((v) => v.id === params.id)
+    if (!vet) return naoEncontrado('Veterinário')
+    const dto = (await request.json()) as { nome: string; email: string; crmv: string; especialidade?: string | null }
+    const crmv = dto.crmv.trim().replace(/\s+/g, ' ').toUpperCase()
+    if (veterinarios.some((v) => v.crmv === crmv && v.id !== vet.id)) {
+      return problema(409, 'Conflito', 'Já existe um veterinário com este CRMV.')
+    }
+    Object.assign(vet, { nome: dto.nome, email: dto.email.toLowerCase(), crmv, especialidade: dto.especialidade ?? null })
+    const usuario = usuariosMock.find((u) => u.id === vet.usuarioId)
+    if (usuario) Object.assign(usuario, { nome: vet.nome, email: vet.email })
+    return HttpResponse.json(vet)
+  }),
+
+  http.get('*/api/servicos', ({ request }) => {
+    const somenteAtivos = new URL(request.url).searchParams.get('somenteAtivos') !== 'false'
+    return HttpResponse.json(somenteAtivos ? servicos.filter((s) => s.ativo) : servicos)
+  }),
+
+  http.post('*/api/servicos', async ({ request }) => {
+    const negado = negarSeNaoAdmin(request)
+    if (negado) return negado
+    const dto = (await request.json()) as SalvarServico
+    if (nomeServicoEmUso(dto.nome)) return problema(409, 'Conflito', 'Já existe um serviço com este nome.')
+    const novo: Servico = { ...dto, id: crypto.randomUUID(), nome: dto.nome.trim() }
+    servicos.push(novo)
+    return HttpResponse.json(novo, { status: 201 })
+  }),
+
+  http.put('*/api/servicos/:id', async ({ params, request }) => {
+    const negado = negarSeNaoAdmin(request)
+    if (negado) return negado
+    const servico = servicos.find((s) => s.id === params.id)
+    if (!servico) return naoEncontrado('Serviço')
+    const dto = (await request.json()) as SalvarServico
+    if (nomeServicoEmUso(dto.nome, servico.id)) return problema(409, 'Conflito', 'Já existe um serviço com este nome.')
+    Object.assign(servico, { ...dto, nome: dto.nome.trim() })
+    return HttpResponse.json(servico)
+  }),
+
+  http.patch('*/api/servicos/:id/ativo', async ({ params, request }) => {
+    const negado = negarSeNaoAdmin(request)
+    if (negado) return negado
+    const servico = servicos.find((s) => s.id === params.id)
+    if (!servico) return naoEncontrado('Serviço')
+    servico.ativo = ((await request.json()) as { ativo: boolean }).ativo
+    return HttpResponse.json(servico)
+  }),
+
   http.get('*/api/configuracao', () => HttpResponse.json(configuracao)),
+
+  http.put('*/api/configuracao', async ({ request }) => {
+    const negado = negarSeNaoAdmin(request)
+    if (negado) return negado
+    const dto = (await request.json()) as SalvarConfiguracao
+    if (dto.horarioFechamento <= dto.horarioAbertura) {
+      return problema(400, 'Regra de negócio violada', 'O horário de fechamento precisa ser depois do horário de abertura.')
+    }
+    configuracao = { ...dto }
+    return HttpResponse.json(configuracao)
+  }),
 
   http.get('*/api/tutores', ({ request }) => {
     const url = new URL(request.url)
