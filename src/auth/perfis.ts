@@ -13,11 +13,13 @@ const menus: Record<Perfil, ItemMenu[]> = {
     { rotulo: 'Pagamentos', caminho: '/pagamentos' },
   ],
   Admin: [
+    { rotulo: 'Dashboard financeiro', caminho: '/dashboard' },
     { rotulo: 'Início', caminho: '/inicio' },
     { rotulo: 'Agenda', caminho: '/agenda' },
     { rotulo: 'Tutores e animais', caminho: '/tutores' },
     { rotulo: 'Pagamentos', caminho: '/pagamentos' },
     { rotulo: 'Despesas', caminho: '/despesas' },
+    { rotulo: 'Relatórios', caminho: '/relatorios' },
     { rotulo: 'Prontuário', caminho: '/prontuario' },
     { rotulo: 'Carteira de vacinação', caminho: '/vacinacao' },
     { rotulo: 'Usuários', caminho: '/usuarios' },
@@ -36,7 +38,7 @@ const menus: Record<Perfil, ItemMenu[]> = {
 
 const paginasIniciais: Record<Perfil, string> = {
   Recepcionista: '/inicio',
-  Admin: '/usuarios',
+  Admin: '/dashboard',
   Veterinario: '/minha-agenda',
   Tutor: '/meus-animais',
 }

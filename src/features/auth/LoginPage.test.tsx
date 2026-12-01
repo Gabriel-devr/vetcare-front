@@ -56,8 +56,11 @@ describe('login e rotas por perfil', () => {
   it('admin vê o menu de administração', async () => {
     logarComo('admin@vetcare.local')
     renderApp('/')
-    expect(await screen.findByRole('heading', { name: 'Usuários' })).toBeInTheDocument()
-    expect(screen.getByRole('navigation', { name: 'Principal' })).toHaveTextContent('Serviços e configurações')
+    expect(await screen.findByRole('heading', { name: 'Dashboard financeiro' })).toBeInTheDocument()
+    const menu = screen.getByRole('navigation', { name: 'Principal' })
+    expect(menu).toHaveTextContent('Serviços e configurações')
+    expect(menu).toHaveTextContent('Usuários')
+    expect(menu).toHaveTextContent('Relatórios')
   })
 
   it('sair volta para o login', async () => {

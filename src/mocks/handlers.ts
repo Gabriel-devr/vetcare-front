@@ -5,9 +5,12 @@ import type {
   Atendimento,
   Configuracao,
   Consulta,
+  DashboardFinanceiro,
   Despesa,
   Pagamento,
   RegistrarPagamento,
+  RelatorioConsultas,
+  RelatorioFinanceiro,
   SalvarDespesa,
   RegistrarAtendimento,
   RegistrarVacina,
@@ -129,6 +132,46 @@ function negarAcessoClinico(request: Request, animalId: string) {
     }
   }
   return null
+}
+
+interface PeriodoMock {
+  de: string
+  ate: string
+}
+
+/** Mesmas regras do servidor: de ≤ ate, no máximo 366 dias; padrão = mês atual (ou 6 meses no dashboard). */
+function periodoDoMock(url: URL, seisMeses: boolean): PeriodoMock | string {
+  const hoje = new Date().toISOString().slice(0, 10)
+  const ate = url.searchParams.get('ate') || hoje
+  const primeiro = `${ate.slice(0, 7)}-01`
+  let de = url.searchParams.get('de') || primeiro
+  if (!url.searchParams.get('de') && seisMeses) {
+    const d = new Date(`${primeiro}T00:00:00Z`)
+    d.setUTCMonth(d.getUTCMonth() - 5)
+    de = d.toISOString().slice(0, 10)
+  }
+  if (de > ate) return 'A data inicial não pode ser depois da data final.'
+  if ((Date.parse(ate) - Date.parse(de)) / 86_400_000 + 1 > 366) return 'O período pode ter no máximo 366 dias.'
+  return { de, ate }
+}
+
+const no = (dataIso: string, p: PeriodoMock) => dataIso.slice(0, 10) >= p.de && dataIso.slice(0, 10) <= p.ate
+
+function meses(p: PeriodoMock): string[] {
+  const lista: string[] = []
+  const fim = p.ate.slice(0, 7)
+  const d = new Date(`${p.de.slice(0, 7)}-01T00:00:00Z`)
+  while (d.toISOString().slice(0, 7) <= fim) {
+    lista.push(d.toISOString().slice(0, 7))
+    d.setUTCMonth(d.getUTCMonth() + 1)
+  }
+  return lista
+}
+
+function csvMock(nome: string, conteudo: string) {
+  return new HttpResponse(`\uFEFF${conteudo}`, {
+    headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${nome}"` },
+  })
 }
 
 function veterinarioDoToken(request: Request) {
@@ -743,6 +786,105 @@ export const handlers = [
     if (i < 0) return naoEncontrado('Despesa')
     despesas.splice(i, 1)
     return new HttpResponse(null, { status: 204 })
+  }),
+
+  // ---------- Relatórios (REQ 15 e 17) ----------
+
+  http.get('*/api/relatorios/dashboard', ({ request }) => {
+    const negado = negarSeNaoAdmin(request)
+    if (negado) return negado
+    const url = new URL(request.url)
+    const p = periodoDoMock(url, true)
+    if (typeof p === 'string') return problema(400, 'Regra de negócio violada', p)
+
+    const confirmados = pagamentos.filter((x) => x.status === 'Confirmado' && no(x.dataPagamento, p))
+    const gastos = despesas.filter((d) => no(d.data, p))
+    const mensal = meses(p).map((mes) => ({
+      mes,
+      receita: confirmados.filter((x) => x.dataPagamento.startsWith(mes)).reduce((s, x) => s + x.valor, 0),
+      despesa: gastos.filter((d) => d.data.startsWith(mes)).reduce((s, d) => s + d.valor, 0),
+    }))
+    const receita = mensal.reduce((s, m) => s + m.receita, 0)
+    const gasto = mensal.reduce((s, m) => s + m.despesa, 0)
+    const realizadas = consultas.filter((c) => c.status === 'Realizada' && no(c.dataHora, p))
+    const aReceber = realizadas.filter((c) => !pagamentos.some((x) => x.consultaId === c.id && x.status === 'Confirmado'))
+    const agrupar = (itens: { rotulo: string; valor: number }[]) =>
+      [...itens.reduce((m, i) => m.set(i.rotulo, (m.get(i.rotulo) ?? 0) + i.valor), new Map<string, number>())]
+        .map(([rotulo, valor]) => ({ rotulo, valor }))
+        .sort((a, b) => b.valor - a.valor)
+
+    const dto: DashboardFinanceiro = {
+      de: p.de,
+      ate: p.ate,
+      receita,
+      despesas: gasto,
+      saldo: receita - gasto,
+      consultasRealizadas: realizadas.length,
+      consultasAReceber: aReceber.length,
+      valorAReceber: aReceber.reduce((s, c) => s + (servicos.find((x) => x.id === c.servicoId)?.preco ?? 0), 0),
+      mensal,
+      receitaPorForma: agrupar(confirmados.map((x) => ({ rotulo: x.forma, valor: x.valor }))),
+      despesaPorCategoria: agrupar(gastos.map((d) => ({ rotulo: d.categoria, valor: d.valor }))),
+    }
+    return HttpResponse.json(dto)
+  }),
+
+  http.get('*/api/relatorios/consultas/csv', ({ request }) => {
+    const negado = negarSeNaoAdmin(request)
+    if (negado) return negado
+    return csvMock('consultas.csv', 'Grupo;Item;Quantidade\r\n')
+  }),
+
+  http.get('*/api/relatorios/financeiro/csv', ({ request }) => {
+    const negado = negarSeNaoAdmin(request)
+    if (negado) return negado
+    return csvMock('financeiro.csv', 'Data;Tipo;Descrição;Forma/Categoria;Valor\r\n')
+  }),
+
+  http.get('*/api/relatorios/consultas', ({ request }) => {
+    const negado = negarSeNaoAdmin(request)
+    if (negado) return negado
+    const p = periodoDoMock(new URL(request.url), false)
+    if (typeof p === 'string') return problema(400, 'Regra de negócio violada', p)
+    const doPeriodo = consultas.filter((c) => no(c.dataHora, p))
+    const contar = (itens: string[]) =>
+      [...itens.reduce((m, i) => m.set(i, (m.get(i) ?? 0) + 1), new Map<string, number>())]
+        .map(([rotulo, quantidade]) => ({ rotulo, quantidade }))
+        .sort((a, b) => b.quantidade - a.quantidade || a.rotulo.localeCompare(b.rotulo))
+    const ativas = doPeriodo.filter((c) => c.status !== 'Cancelada')
+    const dto: RelatorioConsultas = {
+      de: p.de,
+      ate: p.ate,
+      total: doPeriodo.length,
+      porStatus: contar(doPeriodo.map((c) => c.status)).sort((a, b) => a.rotulo.localeCompare(b.rotulo)),
+      porVeterinario: contar(ativas.map((c) => c.veterinarioNome)),
+      porServico: contar(ativas.map((c) => c.servicoNome)),
+    }
+    return HttpResponse.json(dto)
+  }),
+
+  http.get('*/api/relatorios/financeiro', ({ request }) => {
+    const negado = negarSeNaoAdmin(request)
+    if (negado) return negado
+    const p = periodoDoMock(new URL(request.url), false)
+    if (typeof p === 'string') return problema(400, 'Regra de negócio violada', p)
+    const entradas = pagamentos
+      .filter((x) => x.status === 'Confirmado' && no(x.dataPagamento, p))
+      .map((x) => ({ data: x.dataPagamento, tipo: 'Entrada' as const, descricao: `${x.servicoNome} — ${x.animalNome}`, detalhe: x.forma, valor: x.valor }))
+    const saidas = despesas
+      .filter((d) => no(d.data, p))
+      .map((d) => ({ data: `${d.data}T00:00:00`, tipo: 'Saída' as const, descricao: d.descricao, detalhe: d.categoria, valor: d.valor }))
+    const totalEntradas = entradas.reduce((s, m) => s + m.valor, 0)
+    const totalSaidas = saidas.reduce((s, m) => s + m.valor, 0)
+    const dto: RelatorioFinanceiro = {
+      de: p.de,
+      ate: p.ate,
+      totalEntradas,
+      totalSaidas,
+      saldo: totalEntradas - totalSaidas,
+      movimentos: [...entradas, ...saidas].sort((a, b) => a.data.localeCompare(b.data)),
+    }
+    return HttpResponse.json(dto)
   }),
 
   http.patch('*/api/consultas/:id/cancelar', async ({ params, request }) => {

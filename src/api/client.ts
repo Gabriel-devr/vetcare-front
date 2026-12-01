@@ -110,3 +110,26 @@ export async function api<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
   if (resposta.status === 204) return undefined as T
   return (await resposta.json()) as T
 }
+
+/** Baixa um arquivo (ex.: CSV de relatório) com o token da sessão. Devolve o conteúdo e o nome sugerido pelo servidor. */
+export async function baixar(caminho: string, query?: Parametros): Promise<{ blob: Blob; nome: string }> {
+  const cabecalhos: Record<string, string> = {}
+  const token = lerToken()
+  if (token) cabecalhos.Authorization = `Bearer ${token}`
+
+  let resposta: Response
+  try {
+    resposta = await fetch(montarUrl(caminho, query), { headers: cabecalhos })
+  } catch {
+    throw new ApiError(0, 'Sem conexão', 'Não foi possível falar com o servidor. Verifique sua conexão.')
+  }
+  if (!resposta.ok) {
+    const erro = await lerErro(resposta)
+    if (erro.naoAutenticado) aoNaoAutenticado?.()
+    throw erro
+  }
+
+  const disposicao = resposta.headers.get('Content-Disposition') ?? ''
+  const nome = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposicao)?.[1] ?? 'relatorio.csv'
+  return { blob: await resposta.blob(), nome: decodeURIComponent(nome) }
+}

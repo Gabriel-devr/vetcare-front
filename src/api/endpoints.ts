@@ -1,4 +1,4 @@
-import { api } from './client'
+import { api, baixar } from './client'
 import type {
   AgendarConsulta,
   Animal,
@@ -10,6 +10,7 @@ import type {
   Consulta,
   CriarUsuario,
   CriarVeterinario,
+  DashboardFinanceiro,
   Despesa,
   FiltroConsultas,
   HistoricoItem,
@@ -20,7 +21,10 @@ import type {
   PaginaResultado,
   ParametrosPagina,
   PendentePagamento,
+  PeriodoRelatorio,
   RedefinirSenha,
+  RelatorioConsultas,
+  RelatorioFinanceiro,
   RegistrarAtendimento,
   RegistrarPagamento,
   RegistrarVacina,
@@ -154,6 +158,14 @@ export const financeiro = {
   atualizarDespesa: (id: string, dados: SalvarDespesa) =>
     api<Despesa>(`/api/despesas/${id}`, { method: 'PUT', body: dados }),
   excluirDespesa: (id: string) => api<void>(`/api/despesas/${id}`, { method: 'DELETE' }),
+}
+
+export const relatorios = {
+  dashboard: (p: PeriodoRelatorio = {}) => api<DashboardFinanceiro>('/api/relatorios/dashboard', { query: { ...p } }),
+  consultas: (p: PeriodoRelatorio = {}) => api<RelatorioConsultas>('/api/relatorios/consultas', { query: { ...p } }),
+  financeiro: (p: PeriodoRelatorio = {}) => api<RelatorioFinanceiro>('/api/relatorios/financeiro', { query: { ...p } }),
+  consultasCsv: (p: PeriodoRelatorio = {}) => baixar('/api/relatorios/consultas/csv', { ...p }),
+  financeiroCsv: (p: PeriodoRelatorio = {}) => baixar('/api/relatorios/financeiro/csv', { ...p }),
 }
 
 export const minhaArea = {

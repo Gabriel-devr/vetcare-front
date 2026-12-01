@@ -4,6 +4,8 @@ import { RotaProtegida } from './auth/RotaProtegida'
 import { useAuth } from './auth/useAuth'
 import { AppShell } from './components/layout/AppShell'
 import { AgendaPage } from './features/agenda/AgendaPage'
+import { DashboardPage } from './features/relatorios/DashboardPage'
+import { RelatoriosPage } from './features/relatorios/RelatoriosPage'
 import { DespesasPage } from './features/financeiro/DespesasPage'
 import { PagamentosPage } from './features/financeiro/PagamentosPage'
 import { InicioPage } from './features/agenda/InicioPage'
@@ -55,6 +57,8 @@ export default function App() {
             <Route path="/usuarios" element={<UsuariosPage />} />
             <Route path="/servicos" element={<ServicosPage />} />
             <Route path="/despesas" element={<DespesasPage />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/relatorios" element={<RelatoriosPage />} />
           </Route>
 
           <Route element={<RotaProtegida perfis={['Veterinario']} />}>

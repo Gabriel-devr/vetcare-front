@@ -357,3 +357,67 @@ export interface SalvarDespesa {
   valor: number
   data: string
 }
+
+// ---------- Relatórios (REQ 15 e 17) ----------
+
+export interface PontoMensal {
+  /** AAAA-MM */
+  mes: string
+  receita: number
+  despesa: number
+}
+
+export interface ValorPorRotulo {
+  rotulo: string
+  valor: number
+}
+
+export interface DashboardFinanceiro {
+  de: string
+  ate: string
+  receita: number
+  despesas: number
+  saldo: number
+  consultasRealizadas: number
+  consultasAReceber: number
+  valorAReceber: number
+  mensal: PontoMensal[]
+  receitaPorForma: ValorPorRotulo[]
+  despesaPorCategoria: ValorPorRotulo[]
+}
+
+export interface LinhaConsultas {
+  rotulo: string
+  quantidade: number
+}
+
+export interface RelatorioConsultas {
+  de: string
+  ate: string
+  total: number
+  porStatus: LinhaConsultas[]
+  porVeterinario: LinhaConsultas[]
+  porServico: LinhaConsultas[]
+}
+
+export interface MovimentoFinanceiro {
+  data: string
+  tipo: 'Entrada' | 'Saída'
+  descricao: string
+  detalhe: string
+  valor: number
+}
+
+export interface RelatorioFinanceiro {
+  de: string
+  ate: string
+  totalEntradas: number
+  totalSaidas: number
+  saldo: number
+  movimentos: MovimentoFinanceiro[]
+}
+
+export interface PeriodoRelatorio {
+  de?: string
+  ate?: string
+}

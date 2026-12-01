@@ -627,3 +627,127 @@
   padding: var(--espaco-4) var(--espaco-4) 0;
   margin: 0;
 }
+
+/* ---------- Relatórios (Sprint 5) ---------- */
+button.aba {
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+button.aba.aba-ativa {
+  border-bottom-color: var(--cor-primaria);
+}
+
+.resumo-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: var(--espaco-4);
+}
+
+.duas-colunas.igual {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: var(--espaco-4);
+}
+
+.grafico-barras {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--espaco-4);
+  height: 220px;
+  padding: var(--espaco-4) 0 0;
+}
+
+.grafico-mes {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.grafico-colunas {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+}
+
+.barra {
+  display: block;
+  width: 40%;
+  max-width: 36px;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+}
+
+.barra-receita {
+  background: var(--cor-primaria);
+}
+
+.barra-despesa {
+  background: #e0a030;
+}
+
+.grafico-rotulo {
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+
+.legenda {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  color: var(--cor-texto-suave);
+  margin: var(--espaco-3) 0 var(--espaco-4);
+}
+
+.barra-legenda {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-left: var(--espaco-3);
+}
+
+.distribuicao {
+  list-style: none;
+  margin: var(--espaco-3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+.distribuicao li {
+  display: grid;
+  grid-template-columns: 130px 1fr auto;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+
+.distribuicao-barra {
+  height: 10px;
+  background: var(--cor-neutro-fundo);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.distribuicao-barra > span {
+  display: block;
+  height: 100%;
+  background: var(--cor-primaria);
+}
+
+@media (max-width: 960px) {
+  .resumo-4,
+  .duas-colunas.igual {
+    grid-template-columns: 1fr;
+  }
+}
